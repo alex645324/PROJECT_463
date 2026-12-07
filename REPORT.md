@@ -91,7 +91,3 @@ The model uses fictional visit counts and grid distances. It assumes equal openi
 ## 7. Conclusion
 
 I used exhaustive search to find the best clinic placement for each small scenario and used greedy search to see what happens when the algorithm commits to one site at a time. The corridor example was useful because the first choice looked good on its own, but it led to a worse pair. The project applied combinations, greedy decisions, complexity analysis, and verification with a hand-worked example. A practical extension would replace the grid distances with travel times and impose a capacity limit at each clinic.
-
-## 8. AI usage
-
-I supplied the assignment brief, the assignment style guide, and the GitHub destination. I used Codex extensively to choose and scope the clinic placement problem, draft the report, implement and check the JavaScript, and prepare the demonstration. The test results in the report came from executing the generated verification script. Codex also prepared the captions for the demonstration.
