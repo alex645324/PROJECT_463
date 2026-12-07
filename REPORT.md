@@ -91,3 +91,7 @@ The model uses fictional visit counts and grid distances. It assumes equal openi
 ## 7. Conclusion
 
 I used exhaustive search to find the best clinic placement for each small scenario and used greedy search to see what happens when the algorithm commits to one site at a time. The corridor example was useful because the first choice looked good on its own, but it led to a worse pair. The project applied combinations, greedy decisions, complexity analysis, and verification with a hand-worked example. A practical extension would replace the grid distances with travel times and impose a capacity limit at each clinic.
+
+## 8. AI Help
+
+I used AI to help me run and test my code. It also helped me find issues that slowed the code down even though it still ran.
