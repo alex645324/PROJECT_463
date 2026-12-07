@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Compare two ways to place clinics and reduce travel across a simulated district.">
+  <title>Clinic Access Planner</title>
+  <style>
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #172b28;
+  background: #f3f7f5;
+  line-height: 1.5;
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1180px; margin: 0 auto; padding: 34px 28px 54px; }
+header p { margin: 8px 0 24px; color: #425b54; }
+h1, h2, p { margin-top: 0; }
+h1 { margin-bottom: 0; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; letter-spacing: -.045em; }
+h2 { margin-bottom: 8px; font-size: 1.2rem; }
+form, .panel { background: #fff; border: 1px solid #d3e0da; border-radius: 15px; }
+form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 24px; padding: 16px 20px; margin-bottom: 16px; }
+form > label { display: grid; gap: 5px; }
+label, legend, .legend, .note { font-size: .9rem; }
+label, legend { font-weight: 600; }
+select {
+  appearance: none;
+  background: linear-gradient(45deg, transparent 50%, #35564b 50%) right 14px center / 5px 5px no-repeat,
+              linear-gradient(135deg, #35564b 50%, transparent 50%) right 9px center / 5px 5px no-repeat,
+              #fff;
+  border: 1px solid #a7beb3;
+  border-radius: 8px;
+  padding: 8px 30px 8px 11px;
+  color: inherit;
+  font: inherit;
+  min-height: 42px;
+}
+fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 4px; }
+legend { margin-bottom: 4px; padding: 0; }
+fieldset label { position: relative; cursor: pointer; }
+fieldset input { position: absolute; opacity: 0; }
+fieldset span { display: block; border: 1px solid #a7beb3; border-radius: 8px; padding: 9px 14px; min-height: 42px; }
+fieldset input:checked + span { background: #17614f; border-color: #17614f; color: white; }
+:focus-visible, input:focus-visible + span { outline: 3px solid #ac6019; outline-offset: 2px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(275px, 1fr); gap: 16px; }
+.panel { padding: 18px 20px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 10px; color: #425b54; }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.legend i { width: 9px; height: 9px; display: inline-block; }
+.community { background: #434d7c; border-radius: 50%; }
+.open { background: #18765d; }
+.candidate { border: 2px solid #718079; }
+canvas { display: block; width: 100%; aspect-ratio: 2 / 1; border-radius: 10px; background: #eff6f2; }
+.note { color: #425b54; margin-bottom: 0; }
+canvas + .note { margin-top: 10px; }
+.result { border-top: 1px solid #d3e0da; margin-top: 12px; padding-top: 9px; }
+.result h3 { font-size: .9rem; margin: 0; color: #35564b; }
+.result p { margin: 0; }
+.score { font-size: 1.65rem; letter-spacing: -.03em; margin-right: .25rem; }
+.gap { margin: 12px 0 0; background: #e4f3eb; padding: 8px 10px; border-radius: 8px; }
+.details { margin-top: 16px; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; text-align: left; white-space: nowrap; }
+th, td { padding: 7px 12px 7px 0; border-bottom: 1px solid #e2ebe6; }
+th { font-size: .875rem; color: #425b54; }
+details { margin-top: 12px; }
+summary { cursor: pointer; font-weight: 600; }
+details p { margin: 6px 0 0; }
+@media (max-width: 720px) {
+  main { padding: 24px 14px; }
+  .layout { grid-template-columns: 1fr; }
+  .panel { padding: 14px; }
+}
+</style>
+  <script type="module">
+const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+function solve({ communities, sites }, clinicCount) {
+  if (!Number.isInteger(clinicCount) || clinicCount < 1 || clinicCount > sites.length) {
+    throw new RangeError('Choose between one and the number of available sites.');
+  }
+
+  // Share one distance table across both searches and the final assignments.
+  const distances = communities.map(community => sites.map(site => distance(community, site)));
+
+  function evaluate(selection) {
+    let total = 0;
+    const assignments = distances.map((row, index) => {
+      let nearest = selection[0];
+      for (const site of selection) {
+        if (row[site] < row[nearest]) nearest = site;
+      }
+      const travel = row[nearest];
+      const weightedTravel = travel * communities[index].weight;
+      total += weightedTravel;
+      return { site: nearest, travel, weightedTravel };
+    });
+    return { selection, assignments, total };
+  }
+
+  let exact;
+  let exactChecks = 0;
+
+  // Visit each size-k combination once, in candidate-list order.
+  function enumerate(selection, start) {
+    if (selection.length === clinicCount) {
+      const plan = evaluate(selection);
+      exactChecks += 1;
+      if (!exact || plan.total < exact.total) exact = { ...plan, selection: [...selection] };
+      return;
+    }
+
+    const lastStart = sites.length - (clinicCount - selection.length);
+    for (let site = start; site <= lastStart; site += 1) {
+      selection.push(site);
+      enumerate(selection, site + 1);
+      selection.pop();
+    }
+  }
+
+  enumerate([], 0);
+
+  // Greedy keeps each previous pick and adds the best available site.
+  let greedy;
+  let greedyChecks = 0;
+  const greedyOrder = [];
+  for (let round = 0; round < clinicCount; round += 1) {
+    let best;
+    let added;
+    for (let site = 0; site < sites.length; site += 1) {
+      if (greedyOrder.includes(site)) continue;
+      const plan = evaluate([...greedyOrder, site].sort((a, b) => a - b));
+      greedyChecks += 1;
+      if (!best || plan.total < best.total) {
+        best = plan;
+        added = site;
+      }
+    }
+    greedyOrder.push(added);
+    greedy = best;
+  }
+
+  return { exact, greedy, exactChecks, greedyChecks, greedyOrder };
+}
+
+const scenarios = {
+  district: {
+    name: 'Regional district',
+    communities: [
+      { name: 'Westfield', x: 1, y: 5, weight: 55 },
+      { name: 'Pine Ridge', x: 2, y: 8, weight: 30 },
+      { name: 'Central', x: 5, y: 5, weight: 80 },
+      { name: 'Southbank', x: 5, y: 2, weight: 40 },
+      { name: 'Eastgate', x: 9, y: 6, weight: 65 },
+      { name: 'Lakeside', x: 10, y: 2, weight: 25 },
+    ],
+    sites: [
+      { name: 'A · Library', x: 2, y: 5 },
+      { name: 'B · Civic Center', x: 5, y: 6 },
+      { name: 'C · Market', x: 8, y: 5 },
+      { name: 'D · Transit Hub', x: 6, y: 2 },
+      { name: 'E · East Park', x: 10, y: 4 },
+    ],
+  },
+  corridor: {
+    name: 'Three-town corridor',
+    communities: [
+      { name: 'West Town', x: 0, y: 5, weight: 5 },
+      { name: 'Midtown', x: 5, y: 5, weight: 1 },
+      { name: 'East Town', x: 10, y: 5, weight: 5 },
+    ],
+    sites: [
+      { name: 'A · West', x: 0, y: 5 },
+      { name: 'B · Middle', x: 5, y: 5 },
+      { name: 'C · East', x: 10, y: 5 },
+    ],
+  },
+};
+
+
+const scenario = document.querySelector('#scenario');
+const budget = document.querySelector('#budget');
+const form = document.querySelector('form');
+const canvas = document.querySelector('#map');
+const context = canvas.getContext('2d');
+const params = new URLSearchParams(location.search);
+if (Object.hasOwn(scenarios, params.get('scenario'))) scenario.value = params.get('scenario');
+if (params.get('method') === 'greedy') form.elements.method.value = 'greedy';
+
+function updateBudget(preferred) {
+  const count = scenarios[scenario.value].sites.length;
+  budget.replaceChildren(...Array.from({ length: count }, (_, i) => new Option(i + 1, i + 1)));
+  budget.value = Math.max(1, Math.min(count, preferred));
+}
+
+function drawMap(data, plan) {
+  // A two-times backing buffer keeps the CSS-scaled map readable.
+  const width = 720;
+  const height = 360;
+  canvas.width = width * 2;
+  canvas.height = height * 2;
+  context.scale(2, 2);
+  const x = point => 66 + point.x * 56;
+  const y = point => 310 - point.y * 29;
+  context.strokeStyle = '#cfddd5';
+  context.lineWidth = 1;
+  for (let column = 0; column <= 10; column += 1) {
+    context.beginPath();
+    context.moveTo(x({ x: column }), y({ y: 0 }));
+    context.lineTo(x({ x: column }), y({ y: 10 }));
+    context.stroke();
+  }
+  for (let row = 0; row <= 10; row += 1) {
+    context.beginPath();
+    context.moveTo(x({ x: 0 }), y({ y: row }));
+    context.lineTo(x({ x: 10 }), y({ y: row }));
+    context.stroke();
+  }
+
+  // Draw the same horizontal and vertical travel steps the algorithm scores.
+  context.setLineDash([5, 4]);
+  context.strokeStyle = '#547c6d';
+  context.lineWidth = 2;
+  data.communities.forEach((community, index) => {
+    const site = data.sites[plan.assignments[index].site];
+    context.beginPath();
+    context.moveTo(x(community), y(community));
+    context.lineTo(x(site), y(community));
+    context.lineTo(x(site), y(site));
+    context.stroke();
+  });
+  context.setLineDash([]);
+
+  data.sites.forEach((site, index) => {
+    const left = x(site) - 9;
+    const top = y(site) - 9;
+    context.fillStyle = plan.selection.includes(index) ? '#18765d' : '#fff';
+    context.strokeStyle = '#35564b';
+    context.fillRect(left, top, 18, 18);
+    context.strokeRect(left, top, 18, 18);
+  });
+
+  context.font = '600 17px system-ui';
+  context.textAlign = 'center';
+  data.communities.forEach(community => {
+    const sharesPoint = data.sites.some(site => site.x === community.x && site.y === community.y);
+    const markerX = x(community) + (sharesPoint ? 13 : 0);
+    const markerY = y(community) + (sharesPoint ? 9 : 0);
+    context.fillStyle = '#434d7c';
+    context.beginPath();
+    context.arc(markerX, markerY, 6, 0, 2 * Math.PI);
+    context.fill();
+    context.fillStyle = '#172b28';
+    context.fillText(community.name, x(community), y(community) - 16);
+  });
+}
+
+function render() {
+  const data = scenarios[scenario.value];
+  const { exact, greedy, exactChecks, greedyChecks } = solve(data, Number(budget.value));
+  const method = form.elements.method.value;
+  const plan = method === 'exact' ? exact : greedy;
+  const visits = data.communities.reduce((sum, community) => sum + community.weight, 0);
+  const gap = greedy.total - exact.total;
+  const format = new Intl.NumberFormat('en-US');
+
+  function result(title, resultPlan, evaluations) {
+    const names = resultPlan.selection.map(index => data.sites[index].name).join(' / ');
+    const maxTravel = Math.max(...resultPlan.assignments.map(assignment => assignment.travel));
+    return `<article class="result"><h3>${title}</h3>
+      <p><strong class="score">${format.format(resultPlan.total)}</strong> visit-miles</p>
+      <p>${names}</p>
+      <p class="note">${(resultPlan.total / visits).toFixed(2)} miles per visit · ${maxTravel} miles farthest</p>
+      <p class="note">${evaluations} plans checked</p></article>`;
+  }
+
+  // All scenario names and labels are supplied by the bundled data file.
+  document.querySelector('#comparison').innerHTML =
+    result('Exact', exact, exactChecks) + result('Greedy', greedy, greedyChecks) +
+    `<p class="gap">${gap ? `Greedy adds ${format.format(gap)} visit-miles.` : 'Both plans have the same total travel.'}</p>`;
+  document.querySelector('#assignments').innerHTML = plan.assignments.map((assignment, index) => {
+    const community = data.communities[index];
+    return `<tr><th scope="row">${community.name}</th><td>${format.format(community.weight)}</td>
+      <td>${data.sites[assignment.site].name}</td><td>${assignment.travel}</td>
+      <td>${format.format(assignment.weightedTravel)}</td></tr>`;
+  }).join('');
+  document.querySelector('#table-title').textContent =
+    method === 'exact' ? 'Community assignments for the exact plan' : 'Community assignments for the greedy plan';
+  drawMap(data, plan);
+}
+
+form.addEventListener('change', event => {
+  if (event.target === scenario) updateBudget(Number(budget.value));
+  render();
+});
+
+updateBudget(Number(params.get('clinics')) || 2);
+render();
+
+</script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Clinic Access Planner</h1>
+      <p>I built this planner to see where a district could open a limited number of clinics to reduce travel to care.</p>
+    </header>
+
+    <form aria-label="Planning inputs">
+      <label>Scenario<select id="scenario">
+        <option value="district">Regional district</option>
+        <option value="corridor">Three-town corridor</option>
+      </select></label>
+      <label>Clinics to open<select id="budget"></select></label>
+      <fieldset>
+        <legend>Plan on map</legend>
+        <label><input type="radio" name="method" value="exact" checked><span>Exact</span></label>
+        <label><input type="radio" name="method" value="greedy"><span>Greedy</span></label>
+      </fieldset>
+    </form>
+
+    <section class="layout" aria-label="Planning results">
+      <section class="panel map-panel" aria-labelledby="map-title">
+        <h2 id="map-title">Travel assignments</h2>
+        <div class="legend" aria-hidden="true">
+          <span><i class="community"></i>Community</span>
+          <span><i class="open"></i>Open site</span>
+          <span><i class="candidate"></i>Available site</span>
+        </div>
+        <canvas id="map" width="720" height="360" role="img" aria-label="Community grid. The assignment table below gives the nearest clinic and distance for each community."></canvas>
+        <p class="note">Each grid step is one simulated mile. Lines connect communities to their assigned clinic.</p>
+      </section>
+      <section class="panel results" aria-labelledby="compare-title">
+        <h2 id="compare-title">Compare plans</h2>
+        <p class="note">Total travel is weighted by estimated visits.</p>
+        <div id="comparison" aria-live="polite"></div>
+      </section>
+    </section>
+
+    <section class="panel details" aria-labelledby="table-title">
+      <h2 id="table-title">Community assignments</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Community</th><th scope="col">Visits</th><th scope="col">Nearest clinic</th><th scope="col">Miles</th><th scope="col">Visit-miles</th></tr></thead>
+          <tbody id="assignments"></tbody>
+        </table>
+      </div>
+      <details><summary>How the model works</summary>
+        <p>Both methods choose from the same candidate sites and assign each community to its closest open clinic. The exact method checks every combination. The greedy method adds one clinic at a time and keeps its earlier choices. The scenarios use simulated demand and grid distances.</p>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

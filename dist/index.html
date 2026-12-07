@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Compare two ways to place clinics and reduce travel across a simulated district.">
+  <title>Clinic Access Planner</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Clinic Access Planner</h1>
+      <p>I built this planner to see where a district could open a limited number of clinics to reduce travel to care.</p>
+    </header>
+
+    <form aria-label="Planning inputs">
+      <label>Scenario<select id="scenario">
+        <option value="district">Regional district</option>
+        <option value="corridor">Three-town corridor</option>
+      </select></label>
+      <label>Clinics to open<select id="budget"></select></label>
+      <fieldset>
+        <legend>Plan on map</legend>
+        <label><input type="radio" name="method" value="exact" checked><span>Exact</span></label>
+        <label><input type="radio" name="method" value="greedy"><span>Greedy</span></label>
+      </fieldset>
+    </form>
+
+    <section class="layout" aria-label="Planning results">
+      <section class="panel map-panel" aria-labelledby="map-title">
+        <h2 id="map-title">Travel assignments</h2>
+        <div class="legend" aria-hidden="true">
+          <span><i class="community"></i>Community</span>
+          <span><i class="open"></i>Open site</span>
+          <span><i class="candidate"></i>Available site</span>
+        </div>
+        <canvas id="map" width="720" height="360" role="img" aria-label="Community grid. The assignment table below gives the nearest clinic and distance for each community."></canvas>
+        <p class="note">Each grid step is one simulated mile. Lines connect communities to their assigned clinic.</p>
+      </section>
+      <section class="panel results" aria-labelledby="compare-title">
+        <h2 id="compare-title">Compare plans</h2>
+        <p class="note">Total travel is weighted by estimated visits.</p>
+        <div id="comparison" aria-live="polite"></div>
+      </section>
+    </section>
+
+    <section class="panel details" aria-labelledby="table-title">
+      <h2 id="table-title">Community assignments</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Community</th><th scope="col">Visits</th><th scope="col">Nearest clinic</th><th scope="col">Miles</th><th scope="col">Visit-miles</th></tr></thead>
+          <tbody id="assignments"></tbody>
+        </table>
+      </div>
+      <details><summary>How the model works</summary>
+        <p>Both methods choose from the same candidate sites and assign each community to its closest open clinic. The exact method checks every combination. The greedy method adds one clinic at a time and keeps its earlier choices. The scenarios use simulated demand and grid distances.</p>
+      </details>
+    </section>
+  </main>
+</body>
+</html>
